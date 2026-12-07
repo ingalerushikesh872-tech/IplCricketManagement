@@ -1,0 +1,9 @@
+{
+  "name": "cricket-management-system",
+  "private": true,
+  "version": "1.0.0",
+  "description": "IPL Cricket Management System frontend (React + Vite + LocalStorage)",
+  "scripts": {
+    "dev:all": "npm --prefix IPL_Frontend run dev"
+  }
+}

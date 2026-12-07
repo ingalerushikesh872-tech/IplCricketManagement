@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { adminApi } from '../api.js'
 import { useAuth } from '../auth/AuthContext.jsx'
@@ -65,6 +65,12 @@ export default function AdminLogin() {
               {loading ? 'Signing in…' : 'Sign in as admin'}
             </button>
           </form>
+          <div className="demo-credentials" style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid rgba(255,255,255,0.12)' }}>
+            <p className="page-sub" style={{ marginBottom: 8, fontWeight: 600 }}>Demo Admin Credentials</p>
+            <p className="page-sub" style={{ margin: '4px 0' }}><strong>Admin ID:</strong> darshan@gmail.com</p>
+            <p className="page-sub" style={{ margin: '4px 0' }}><strong>Password:</strong> darshan</p>
+            <p className="page-sub" style={{ marginTop: 8, fontSize: 12, opacity: 0.85 }}>For local demo use only. Do not use in production.</p>
+          </div>
           <p className="page-sub" style={{ marginTop: 16 }}>
             Player instead? <Link to="/login">Open the player login</Link>
           </p>

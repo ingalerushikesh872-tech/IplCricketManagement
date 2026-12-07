@@ -1,18 +1,19 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { setAuthToken, setUnauthorizedHandler, SESSION_STORAGE_KEY } from '../api.js'
+﻿import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { SESSION_STORAGE_KEY } from '../api.js'
+import { authService } from '../services/authService.js'
 
 const AuthContext = createContext(null)
 const STORAGE_KEY = SESSION_STORAGE_KEY
 
 function readStoredSession() {
+  // Local demo auth: session is stored as minimal data in ipl:v1:session and
+  // restored by validating the referenced user/role. No JWTs or secrets.
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    if (!parsed || !parsed.token || !parsed.user) return null
-    const role = parsed.role === 'ADMIN' ? 'ADMIN' : 'PLAYER'
-    return { token: parsed.token, role, user: parsed.user }
+    const restored = authService.getSession()
+    if (!restored || !restored.user || !restored.role) return null
+    return { token: null, role: restored.role, user: restored.user }
   } catch {
+    // Do not clear unrelated storage on read errors.
     return null
   }
 }
@@ -21,42 +22,46 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(readStoredSession)
 
   useEffect(() => {
-    setAuthToken(session?.token)
+    // Local session is managed by authService (ipl:v1:session). Legacy token
+    // wiring removed; no JWT is stored or sent.
   }, [session])
 
   useEffect(() => {
-    setUnauthorizedHandler(() => {
-      setSession((current) => {
-        if (current) localStorage.removeItem(STORAGE_KEY)
-        return null
-      })
-    })
-    return () => setUnauthorizedHandler(null)
+    // No backend 401 handler in local-auth mode.
+    return undefined
   }, [])
 
   const value = useMemo(() => {
     function logout() {
       setSession(null)
-      localStorage.removeItem(STORAGE_KEY)
+      try {
+        authService.logout()
+      } catch {
+        // ignore storage errors on logout; UI state is cleared.
+      }
     }
 
     function login(payload) {
-      if (!payload || !payload.token) {
-        throw new Error('Sign in response did not include a token')
+      if (!payload || (payload.role !== 'PLAYER' && payload.role !== 'ADMIN')) {
+        throw new Error('Sign in response did not include a valid role')
       }
-      const role = payload.role === 'ADMIN' ? 'ADMIN' : 'PLAYER'
-      const next = { token: payload.token, role, user: payload }
+      const next = { token: null, role: payload.role, user: payload }
+      authService.createSession(payload)
       setSession(next)
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
     }
 
     // Refresh the cached principal (e.g. after a profile update) without
-    // touching the token. Profile responses do not re-issue a token.
+    // touching the session identity. No token is issued in local mode.
     function updateUser(patch) {
       setSession((current) => {
         if (!current) return current
-        const next = { ...current, user: { ...current.user, ...patch, token: current.token } }
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+        const next = { ...current, user: { ...current.user, ...patch } }
+        try {
+          // Refresh session timestamp/identity from current user; no secrets stored.
+          authService.createSession(next.user)
+        } catch {
+          // Keep UI state even if storage write fails.
+        }
         return next
       })
     }
@@ -69,7 +74,7 @@ export function AuthProvider({ children }) {
       admin: session?.role === 'ADMIN' ? session.user : null,
       token: session?.token ?? null,
       role: session?.role ?? null,
-      isAuthenticated: Boolean(session?.token),
+      isAuthenticated: Boolean(session?.user && session?.role),
       isPlayer: session?.role === 'PLAYER',
       isAdmin: session?.role === 'ADMIN',
       login,
@@ -84,3 +89,4 @@ export function AuthProvider({ children }) {
 export function useAuth() {
   return useContext(AuthContext)
 }
+
